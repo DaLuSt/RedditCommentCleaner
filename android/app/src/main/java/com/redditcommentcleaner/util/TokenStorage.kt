@@ -34,6 +34,20 @@ class TokenStorage(context: Context) {
         get() = prefs.getLong(KEY_EXPIRY_MS, 0L)
         set(value) = prefs.edit().putLong(KEY_EXPIRY_MS, value).apply()
 
+    /**
+     * PKCE code_verifier/state for an in-flight login, persisted here (rather
+     * than held in memory) so they survive the process being killed while the
+     * user is on Reddit's consent page in a Chrome Custom Tab. Cleared once
+     * OAuthCallbackActivity consumes them.
+     */
+    var pendingCodeVerifier: String?
+        get() = prefs.getString(KEY_PENDING_CODE_VERIFIER, null)
+        set(value) = prefs.edit().putString(KEY_PENDING_CODE_VERIFIER, value).apply()
+
+    var pendingState: String?
+        get() = prefs.getString(KEY_PENDING_STATE, null)
+        set(value) = prefs.edit().putString(KEY_PENDING_STATE, value).apply()
+
     fun isLoggedIn(): Boolean = !accessToken.isNullOrBlank()
 
     fun isTokenExpired(): Boolean = System.currentTimeMillis() >= tokenExpiryMs - 60_000L
@@ -43,9 +57,11 @@ class TokenStorage(context: Context) {
     }
 
     companion object {
-        private const val KEY_ACCESS_TOKEN  = "access_token"
-        private const val KEY_REFRESH_TOKEN = "refresh_token"
-        private const val KEY_USERNAME      = "username"
-        private const val KEY_EXPIRY_MS     = "expiry_ms"
+        private const val KEY_ACCESS_TOKEN          = "access_token"
+        private const val KEY_REFRESH_TOKEN         = "refresh_token"
+        private const val KEY_USERNAME              = "username"
+        private const val KEY_EXPIRY_MS             = "expiry_ms"
+        private const val KEY_PENDING_CODE_VERIFIER = "pending_code_verifier"
+        private const val KEY_PENDING_STATE         = "pending_state"
     }
 }

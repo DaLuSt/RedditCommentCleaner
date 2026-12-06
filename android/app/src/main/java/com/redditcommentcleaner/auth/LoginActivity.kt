@@ -8,17 +8,20 @@ import androidx.browser.customtabs.CustomTabsIntent
 import com.redditcommentcleaner.BuildConfig
 import com.redditcommentcleaner.databinding.ActivityLoginBinding
 import com.redditcommentcleaner.util.PkceHelper
+import com.redditcommentcleaner.util.TokenStorage
 
 /**
  * Shows a "Login with Reddit" button that opens Reddit's OAuth consent page
  * in a Chrome Custom Tab. The redirect is caught by OAuthCallbackActivity.
  *
- * The PKCE code_verifier is stored in a companion object so OAuthCallbackActivity
- * can retrieve it for the token exchange.
+ * The PKCE code_verifier is persisted via TokenStorage (not held in memory)
+ * so OAuthCallbackActivity can retrieve it for the token exchange even if
+ * this process was killed while the user was on Reddit's consent page.
  */
 class LoginActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityLoginBinding
+    private lateinit var tokenStorage: TokenStorage
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -26,6 +29,7 @@ class LoginActivity : AppCompatActivity() {
         setContentView(binding.root)
         supportActionBar?.hide()
 
+        tokenStorage = TokenStorage(this)
         binding.btnLogin.setOnClickListener { openRedditAuth() }
     }
 
@@ -34,8 +38,8 @@ class LoginActivity : AppCompatActivity() {
         val challenge = PkceHelper.generateCodeChallenge(verifier)
         val state     = PkceHelper.generateState()
 
-        pendingCodeVerifier = verifier
-        pendingState        = state
+        tokenStorage.pendingCodeVerifier = verifier
+        tokenStorage.pendingState        = state
 
         val url = Uri.Builder()
             .scheme("https").authority("www.reddit.com")
@@ -51,11 +55,5 @@ class LoginActivity : AppCompatActivity() {
             .build()
 
         CustomTabsIntent.Builder().build().launchUrl(this, url)
-    }
-
-    companion object {
-        /** Shared with OAuthCallbackActivity — lives only for the duration of the login flow. */
-        var pendingCodeVerifier: String? = null
-        var pendingState: String?        = null
     }
 }

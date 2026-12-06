@@ -54,15 +54,15 @@ class OAuthCallbackActivity : AppCompatActivity() {
         val code  = uri.getQueryParameter("code")  ?: run { goToLogin(); return }
         val state = uri.getQueryParameter("state") ?: run { goToLogin(); return }
 
-        if (state != LoginActivity.pendingState) {
+        if (state != tokenStorage.pendingState) {
             toast("OAuth state mismatch — possible CSRF attack")
             goToLogin()
             return
         }
 
-        val verifier = LoginActivity.pendingCodeVerifier ?: run { goToLogin(); return }
-        LoginActivity.pendingCodeVerifier = null
-        LoginActivity.pendingState = null
+        val verifier = tokenStorage.pendingCodeVerifier ?: run { goToLogin(); return }
+        tokenStorage.pendingCodeVerifier = null
+        tokenStorage.pendingState = null
 
         lifecycleScope.launch {
             runCatching {
