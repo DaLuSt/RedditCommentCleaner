@@ -1,7 +1,6 @@
 package com.redditcommentcleaner.api
 
 import android.content.Context
-import android.util.Base64
 import com.redditcommentcleaner.BuildConfig
 import com.redditcommentcleaner.util.TokenStorage
 import kotlinx.coroutines.runBlocking

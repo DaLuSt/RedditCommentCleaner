@@ -1,5 +1,6 @@
 """Shared utilities for RedditCommentCleaner CLI scripts."""
 
+import sys
 import time
 from datetime import UTC, datetime
 
@@ -18,8 +19,6 @@ def _with_retry(fn, label="operation"):
             retry_after = getattr(exc, "retry_after", None) or wait
             print(f"  Rate limited on {label}. Waiting {retry_after}s (attempt {attempt}/3)…")
             time.sleep(retry_after)
-        except praw.exceptions.RedditAPIException:
-            raise
     return fn()
 
 
@@ -88,7 +87,7 @@ def initialize_reddit(client_id, client_secret, username, password):
         prawcore.exceptions.ResponseException,
     ):
         print("Error: Could not authenticate with the provided credentials.")
-        exit()
+        sys.exit()
 
 
 def build_deletion_record(item, item_type, source):
