@@ -37,8 +37,8 @@ class TestWithRetry:
         assert fn.call_count == 2
 
     def test_reraises_api_exception_immediately(self):
-        fn = MagicMock(side_effect=praw.exceptions.APIException("ERR", "bad", None))
-        with pytest.raises(praw.exceptions.APIException):
+        fn = MagicMock(side_effect=praw.exceptions.RedditAPIException(["ERR", "bad", None]))
+        with pytest.raises(praw.exceptions.RedditAPIException):
             _with_retry(fn, "op")
         fn.assert_called_once()
 
@@ -95,8 +95,8 @@ class TestInitializeReddit:
 
     def test_exits_on_auth_failure(self):
         mock_reddit = MagicMock()
-        mock_reddit.user.me.side_effect = praw.exceptions.APIException(
-            "invalid_grant", "bad creds", None
+        mock_reddit.user.me.side_effect = praw.exceptions.RedditAPIException(
+            ["invalid_grant", "bad creds", None]
         )
         with patch("redditcleaner.utils.praw.Reddit", return_value=mock_reddit):
             with pytest.raises(SystemExit):

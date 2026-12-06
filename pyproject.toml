@@ -5,9 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "redditcleaner"
 version = "1.8.0"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 dependencies = [
-    "praw>=7.6,<8",
+    "praw>=8.0,<9",
 ]
 
 [project.optional-dependencies]
@@ -17,7 +17,7 @@ web = [
 ]
 dev = [
     "redditcleaner[web]",
-    "pytest>=7.0,<9",
+    "pytest>=7.0,<10",
     "pytest-mock>=3.0,<4",
     "ruff",
 ]

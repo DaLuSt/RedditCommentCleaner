@@ -99,7 +99,7 @@ Imported by both CLI scripts and `web/app.py`. It contains:
 | `_with_retry(fn, label)` | Calls `fn()`, retrying up to 3 times on `TooManyRequests` |
 | `get_reddit_credentials()` | Reads `Credentials.txt` or falls back to `input()` prompts; always returns a 4-tuple `(client_id, client_secret, username, password)` |
 | `confirm_and_run()` | Asks the user yes/no before running |
-| `initialize_reddit(...)` | Creates and verifies a PRAW Reddit instance; catches `APIException`, `OAuthException`, and `ResponseException` |
+| `initialize_reddit(...)` | Creates and verifies a PRAW Reddit instance; catches `RedditAPIException`, `OAuthException`, and `ResponseException` |
 | `get_days_old(prompt)` | Prompts for an integer age threshold |
 
 ---
@@ -281,13 +281,13 @@ ruff check .
 
 ## Development Conventions
 
-- **Python version:** `>=3.9` (see `pyproject.toml`); standard library uses `datetime`, `time`, `os`
+- **Python version:** `>=3.11` (see `pyproject.toml`); standard library uses `datetime`, `time`, `os`
 - **Style:** `ruff` (see `ruff.toml`) for lint (`E`, `F`, `W`, `I` import sorting, `UP` pyupgrade, `B` bugbear; line length unenforced). Google-style docstrings (`Args:`, `Returns:`, `Notes:`).
 - **Test suite:** `tests/` — run with `pytest` (config in `pyproject.toml`'s `[tool.pytest.ini_options]`). Uses `pytest-mock` / `unittest.mock` to mock PRAW objects.
 - **CI/CD:** `ci.yml` (test + lint on every push/PR to `main`) and `weekly-cleanup.yml` (scheduled cleanup run).
-- **Error handling:** Auth failures catch `praw.exceptions.APIException`, `prawcore.exceptions.OAuthException`, and `prawcore.exceptions.ResponseException`. Rate limits retry via `_with_retry()`. Auth failure calls `exit()` in CLI scripts; returns HTTP 401 in the web app.
+- **Error handling:** Auth failures catch `praw.exceptions.RedditAPIException`, `prawcore.exceptions.OAuthException`, and `prawcore.exceptions.ResponseException`. Rate limits retry via `_with_retry()`. Auth failure calls `exit()` in CLI scripts; returns HTTP 401 in the web app.
 - **Encoding:** File writes use `encoding="utf-8"` explicitly.
-- **Datetimes:** All timestamps use `datetime.now(timezone.utc)` and `datetime.fromtimestamp(..., tz=timezone.utc)` — never the deprecated `utcnow()` / `utcfromtimestamp()`.
+- **Datetimes:** All timestamps use `datetime.now(UTC)` and `datetime.fromtimestamp(..., tz=UTC)` (the `datetime.UTC` alias, available since Python 3.11) — never the deprecated `utcnow()` / `utcfromtimestamp()`.
 - **`user_agent`:** Hardcoded as `'commentCleaner'` everywhere.
 
 ---

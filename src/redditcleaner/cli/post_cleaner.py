@@ -53,7 +53,7 @@ def delete_old_posts(reddit, username, days_old, *, dry_run=False):
                 edit_and_delete(submission, "post")
                 posts_deleted += 1
                 print(f"\n  Deleted post: {submission.title}")
-            except (praw.exceptions.APIException, prawcore.exceptions.TooManyRequests) as e:
+            except (praw.exceptions.RedditAPIException, prawcore.exceptions.TooManyRequests) as e:
                 print(f"\n  Error removing post: {e}")
 
     print()  # newline after the progress counter

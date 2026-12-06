@@ -15,7 +15,7 @@ Available in four forms:
 
 ## Requirements
 
-- Python 3.9+
+- Python 3.11+
 
 ```bash
 pip install -e .            # CLI + CI only (praw)

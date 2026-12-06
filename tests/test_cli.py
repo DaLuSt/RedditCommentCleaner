@@ -100,7 +100,7 @@ class TestDeleteOldComments:
     def test_continues_after_error_without_appending(self, monkeypatch, tmp_path):
         monkeypatch.chdir(tmp_path)
         bad = _comment(age_days=10)
-        bad.edit.side_effect = praw.exceptions.APIException("ERR", "bad", None)
+        bad.edit.side_effect = praw.exceptions.RedditAPIException(["ERR", "bad", None])
         reddit = _reddit_with([bad], "comments")
 
         deleted = []
@@ -211,7 +211,7 @@ class TestDeleteOldPosts:
     def test_continues_after_error(self, monkeypatch, tmp_path):
         monkeypatch.chdir(tmp_path)
         bad = _submission(age_days=10)
-        bad.edit.side_effect = praw.exceptions.APIException("ERR", "bad", None)
+        bad.edit.side_effect = praw.exceptions.RedditAPIException(["ERR", "bad", None])
         good = _submission(age_days=10)
         reddit = _reddit_with([bad, good], "submissions")
 

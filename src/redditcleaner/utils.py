@@ -1,7 +1,7 @@
 """Shared utilities for RedditCommentCleaner CLI scripts."""
 
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import praw
 import prawcore
@@ -18,7 +18,7 @@ def _with_retry(fn, label="operation"):
             retry_after = getattr(exc, "retry_after", None) or wait
             print(f"  Rate limited on {label}. Waiting {retry_after}s (attempt {attempt}/3)…")
             time.sleep(retry_after)
-        except praw.exceptions.APIException:
+        except praw.exceptions.RedditAPIException:
             raise
     return fn()
 
@@ -78,13 +78,12 @@ def initialize_reddit(client_id, client_secret, username, password):
             username=username,
             password=password,
             user_agent="commentCleaner",
-            validate_on_submit=True,
         )
         reddit.user.me()
         print("Authenticated successfully.")
         return reddit
     except (
-        praw.exceptions.APIException,
+        praw.exceptions.RedditAPIException,
         prawcore.exceptions.OAuthException,
         prawcore.exceptions.ResponseException,
     ):
@@ -104,8 +103,8 @@ def build_deletion_record(item, item_type, source):
         dict: Ready to be passed to json.dumps().
     """
     record = {
-        "deleted_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "created_at": datetime.fromtimestamp(item.created_utc, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "deleted_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "created_at": datetime.fromtimestamp(item.created_utc, tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "id": item.name,
         "subreddit": str(item.subreddit),
         "score": item.score,
