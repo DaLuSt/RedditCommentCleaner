@@ -7,6 +7,7 @@ import praw
 import prawcore
 
 from redditcleaner.utils import (
+    _with_retry,
     build_deletion_record,
     confirm_and_run,
     edit_and_delete,
@@ -122,6 +123,9 @@ def remove_comments_with_one_karma_and_no_replies(
     Notes:
         comment.refresh() is called so that comment.replies is populated;
         PRAW does not fill it for listing results without an explicit refresh.
+        It's only called for comments that already pass the cheap score/age
+        checks, since it's a network call, and it's retried like every other
+        PRAW call in this module.
     """
     one_week_ago = datetime.now(UTC) - timedelta(days=7)
 
@@ -131,10 +135,15 @@ def remove_comments_with_one_karma_and_no_replies(
         ):
             print(f"\r  Scanning… {n} comment(s) fetched", end="", flush=True)
 
-            # comment.replies is not populated by default; refresh() fetches the full thread
-            comment.refresh()
             created = datetime.fromtimestamp(comment.created_utc, tz=UTC)
-            if not (comment.score <= 1 and len(comment.replies) == 0 and created < one_week_ago):
+            if not (comment.score <= 1 and created < one_week_ago):
+                continue
+
+            # comment.replies is not populated by default; refresh() fetches the full
+            # thread. Only do this (a network call) for candidates that already pass
+            # the cheap score/age checks above, and retry it like every other PRAW call.
+            _with_retry(comment.refresh, "comment refresh")
+            if len(comment.replies) != 0:
                 continue
 
             if dry_run:

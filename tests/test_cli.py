@@ -5,6 +5,7 @@ import time
 from unittest.mock import MagicMock
 
 import praw
+import prawcore
 
 from redditcleaner.cli.comment_cleaner import (
     delete_old_comments,
@@ -161,6 +162,9 @@ class TestRemoveCommentsWithOneKarmaAndNoReplies:
         remove_comments_with_one_karma_and_no_replies(reddit, "user", deleted)
 
         assert deleted == []
+        # The age check is cheap and should reject this before refresh() (a
+        # network call) is ever made.
+        too_new.refresh.assert_not_called()
 
     def test_keeps_high_score_comment(self, monkeypatch, tmp_path):
         monkeypatch.chdir(tmp_path)
@@ -171,6 +175,25 @@ class TestRemoveCommentsWithOneKarmaAndNoReplies:
         remove_comments_with_one_karma_and_no_replies(reddit, "user", deleted)
 
         assert deleted == []
+        # The score check is cheap and should reject this before refresh() (a
+        # network call) is ever made.
+        high_score.refresh.assert_not_called()
+
+    def test_refresh_is_retried_on_rate_limit(self, monkeypatch, tmp_path):
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr("redditcleaner.utils.time.sleep", lambda _s: None)
+        target = _comment(score=1, age_days=8, replies=[])
+        target.refresh.side_effect = [
+            prawcore.exceptions.TooManyRequests(MagicMock(headers={})),
+            None,
+        ]
+        reddit = _reddit_with([target], "comments")
+
+        deleted = []
+        remove_comments_with_one_karma_and_no_replies(reddit, "user", deleted)
+
+        assert deleted == [target]
+        assert target.refresh.call_count == 2
 
 
 # ── delete_old_posts ──────────────────────────────────────────────────────────
