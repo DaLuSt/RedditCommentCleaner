@@ -554,9 +554,12 @@
       if (res.status === 401) { location.href = '/'; return; }
       const result = await res.json();
 
-      // Remove deleted items from state
-      state.comments = state.comments.filter(c => !commentIds.includes(c.id));
-      state.posts = state.posts.filter(p => !postIds.includes(p.id));
+      // Remove only the items that were actually deleted — a failed item
+      // (reported in result.errors) must stay visible in the table.
+      const deletedCommentIds = result.deleted_comment_ids || [];
+      const deletedPostIds = result.deleted_post_ids || [];
+      state.comments = state.comments.filter(c => !deletedCommentIds.includes(c.id));
+      state.posts = state.posts.filter(p => !deletedPostIds.includes(p.id));
       state.selected.clear();
 
       renderTable('comments');

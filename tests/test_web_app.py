@@ -130,8 +130,40 @@ class TestApiDelete:
         data = resp.get_json()
         assert data["deleted_comments"] == 1
         assert data["deleted_posts"]    == 0
+        assert data["deleted_comment_ids"] == ["abc"]
+        assert data["deleted_post_ids"]    == []
         mock_comment.edit.assert_called_once_with(".")
         mock_comment.delete.assert_called_once()
+
+    def test_mixed_success_and_failure_reports_only_succeeded_ids(self, authed_client, tmp_path, monkeypatch):
+        monkeypatch.setattr("redditcleaner.web.app.DELETED_COMMENTS_FILE", str(tmp_path / "deleted_comments.txt"))
+        monkeypatch.setattr("redditcleaner.web.app.DELETED_POSTS_FILE",    str(tmp_path / "deleted_posts.txt"))
+
+        def _comment(name, fails=False):
+            c = MagicMock()
+            c.created_utc = 1700000000.0
+            c.score       = -1
+            c.name        = name
+            c.subreddit   = "testsubreddit"
+            c.permalink   = f"/r/testsubreddit/comments/{name}/"
+            c.body        = "comment body"
+            if fails:
+                c.edit.side_effect = praw.exceptions.RedditAPIException(["ERR", "bad", None])
+            return c
+
+        good = _comment("t1_good")
+        bad = _comment("t1_bad", fails=True)
+
+        mock_reddit = MagicMock()
+        mock_reddit.comment.side_effect = lambda cid: {"good": good, "bad": bad}[cid]
+
+        with patch("redditcleaner.web.app.praw.Reddit", return_value=mock_reddit):
+            resp = authed_client.post("/api/delete", json={"comment_ids": ["good", "bad"], "post_ids": []})
+
+        data = resp.get_json()
+        assert data["deleted_comment_ids"] == ["good"]
+        assert len(data["errors"]) == 1
+        assert "bad" in data["errors"][0]
 
     def test_failed_delete_is_not_logged(self, authed_client, tmp_path, monkeypatch):
         monkeypatch.setattr("redditcleaner.web.app.DELETED_COMMENTS_FILE", str(tmp_path / "deleted_comments.txt"))
@@ -155,6 +187,7 @@ class TestApiDelete:
         assert resp.status_code == 200
         data = resp.get_json()
         assert data["deleted_comments"] == 0
+        assert data["deleted_comment_ids"] == []
         assert len(data["errors"]) == 1
         # The edit/delete failed, so nothing should have been logged as deleted.
         assert (tmp_path / "deleted_comments.txt").read_text(encoding="utf-8") == ""

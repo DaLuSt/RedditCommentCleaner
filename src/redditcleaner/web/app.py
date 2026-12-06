@@ -126,8 +126,8 @@ def api_delete():
     post_ids = data.get("post_ids", [])
 
     reddit = make_reddit()
-    deleted_comments = 0
-    deleted_posts = 0
+    deleted_comment_ids = []
+    deleted_post_ids = []
     errors = []
 
     with open(DELETED_COMMENTS_FILE, "a", encoding="utf-8") as cf:
@@ -137,7 +137,7 @@ def api_delete():
                 record = build_deletion_record(comment, "comment", "web")
                 edit_and_delete(comment, "comment")
                 cf.write(json.dumps(record) + "\n")
-                deleted_comments += 1
+                deleted_comment_ids.append(cid)
             except (
                 praw.exceptions.RedditAPIException,
                 prawcore.exceptions.PrawcoreException,
@@ -151,7 +151,7 @@ def api_delete():
                 record = build_deletion_record(submission, "post", "web")
                 edit_and_delete(submission, "post")
                 pf.write(json.dumps(record) + "\n")
-                deleted_posts += 1
+                deleted_post_ids.append(pid)
             except (
                 praw.exceptions.RedditAPIException,
                 prawcore.exceptions.PrawcoreException,
@@ -159,8 +159,10 @@ def api_delete():
                 errors.append(f"Post {pid}: {e}")
 
     return jsonify(
-        deleted_comments=deleted_comments,
-        deleted_posts=deleted_posts,
+        deleted_comments=len(deleted_comment_ids),
+        deleted_posts=len(deleted_post_ids),
+        deleted_comment_ids=deleted_comment_ids,
+        deleted_post_ids=deleted_post_ids,
         errors=errors,
     )
 
