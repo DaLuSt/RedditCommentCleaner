@@ -22,7 +22,7 @@ Usage:
 import argparse
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import praw
 import prawcore
@@ -62,7 +62,7 @@ def _should_delete(item) -> bool:
     """Return True if item meets either deletion criterion."""
     if item.score < 1:
         return True
-    age_days = (datetime.now(timezone.utc) - datetime.fromtimestamp(item.created_utc, tz=timezone.utc)).days
+    age_days = (datetime.now(UTC) - datetime.fromtimestamp(item.created_utc, tz=UTC)).days
     return item.score == 1 and age_days > AGE_THRESHOLD_DAYS
 
 
@@ -74,7 +74,6 @@ def main(dry_run: bool = False):
         username=username,
         password=password,
         user_agent="commentCleaner",
-        validate_on_submit=True,
     )
 
     print(f"Authenticated as: {reddit.user.me()}")
@@ -98,7 +97,7 @@ def main(dry_run: bool = False):
                     edit_and_delete(comment, "comment")
                     comments_deleted += 1
                     print(f"  Deleted comment (score={comment.score}) in r/{comment.subreddit}")
-                except (praw.exceptions.APIException, prawcore.exceptions.TooManyRequests) as e:
+                except (praw.exceptions.RedditAPIException, prawcore.exceptions.TooManyRequests) as e:
                     print(f"  Error deleting comment {comment.id}: {e}")
 
     # ── Posts ─────────────────────────────────────────────────────────────
@@ -115,7 +114,7 @@ def main(dry_run: bool = False):
                     edit_and_delete(submission, "post")
                     posts_deleted += 1
                     print(f"  Deleted post '{submission.title}' (score={submission.score}) in r/{submission.subreddit}")
-                except (praw.exceptions.APIException, prawcore.exceptions.TooManyRequests) as e:
+                except (praw.exceptions.RedditAPIException, prawcore.exceptions.TooManyRequests) as e:
                     print(f"  Error deleting post {submission.id}: {e}")
 
     if dry_run:

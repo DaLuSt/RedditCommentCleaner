@@ -1,7 +1,7 @@
 """Tests for weekly_cleanup.py — _should_delete and _load_credentials."""
 
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -17,7 +17,7 @@ from redditcleaner.ci.weekly_cleanup import (
 
 def _item(score: int, age_days: int) -> SimpleNamespace:
     """Build a fake PRAW item with the given score and age."""
-    now_utc = datetime.now(timezone.utc)
+    now_utc = datetime.now(UTC)
     created_utc = now_utc.timestamp() - age_days * 86400
     return SimpleNamespace(score=score, created_utc=created_utc)
 

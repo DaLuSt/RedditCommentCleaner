@@ -1,7 +1,7 @@
 import argparse
 import json
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import praw
 import prawcore
@@ -59,7 +59,7 @@ def delete_old_comments(reddit, username, days_old, comments_deleted, *, dry_run
             try:
                 edit_and_delete(comment, "comment")
                 comments_deleted.append(comment)
-            except (praw.exceptions.APIException, prawcore.exceptions.TooManyRequests) as e:
+            except (praw.exceptions.RedditAPIException, prawcore.exceptions.TooManyRequests) as e:
                 print(f"\n  Error deleting comment: {e}")
 
     print()  # newline after the progress counter
@@ -99,7 +99,7 @@ def remove_comments_with_negative_karma(reddit, username, comments_deleted, *, d
             try:
                 edit_and_delete(comment, "comment")
                 comments_deleted.append(comment)
-            except (praw.exceptions.APIException, prawcore.exceptions.TooManyRequests) as e:
+            except (praw.exceptions.RedditAPIException, prawcore.exceptions.TooManyRequests) as e:
                 print(f"\n  Error removing comment: {e}")
 
     print()
@@ -121,7 +121,7 @@ def remove_comments_with_one_karma_and_no_replies(
         comment.refresh() is called so that comment.replies is populated;
         PRAW does not fill it for listing results without an explicit refresh.
     """
-    one_week_ago = datetime.now(timezone.utc) - timedelta(days=7)
+    one_week_ago = datetime.now(UTC) - timedelta(days=7)
 
     with open("deleted_comments.txt", "a", encoding="utf-8") as log_file:
         for n, comment in enumerate(
@@ -131,7 +131,7 @@ def remove_comments_with_one_karma_and_no_replies(
 
             # comment.replies is not populated by default; refresh() fetches the full thread
             comment.refresh()
-            created = datetime.fromtimestamp(comment.created_utc, tz=timezone.utc)
+            created = datetime.fromtimestamp(comment.created_utc, tz=UTC)
             if not (comment.score <= 1 and len(comment.replies) == 0 and created < one_week_ago):
                 continue
 
@@ -147,7 +147,7 @@ def remove_comments_with_one_karma_and_no_replies(
             try:
                 edit_and_delete(comment, "comment")
                 comments_deleted.append(comment)
-            except (praw.exceptions.APIException, prawcore.exceptions.TooManyRequests) as e:
+            except (praw.exceptions.RedditAPIException, prawcore.exceptions.TooManyRequests) as e:
                 print(f"\n  Error removing comment: {e}")
 
     print()

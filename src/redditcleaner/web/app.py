@@ -1,6 +1,6 @@
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import praw
 import prawcore
@@ -26,7 +26,6 @@ def make_reddit():
         username=session["username"],
         password=session["password"],
         user_agent="commentCleaner",
-        validate_on_submit=True,
     )
 
 
@@ -49,13 +48,12 @@ def login():
         reddit = praw.Reddit(
             **creds,
             user_agent="commentCleaner",
-            validate_on_submit=True,
         )
         reddit.user.me()
         session.update(creds)
         return redirect(url_for("dashboard"))
     except (
-        praw.exceptions.APIException,
+        praw.exceptions.RedditAPIException,
         prawcore.exceptions.OAuthException,
         prawcore.exceptions.ResponseException,
     ) as e:
@@ -94,7 +92,7 @@ def api_items():
             "subreddit": str(c.subreddit),
             "created_utc": int(c.created_utc),
             "created_date": datetime.fromtimestamp(
-                c.created_utc, tz=timezone.utc
+                c.created_utc, tz=UTC
             ).strftime("%Y-%m-%d"),
             "permalink": "https://reddit.com" + c.permalink,
         })
@@ -109,7 +107,7 @@ def api_items():
             "subreddit": str(s.subreddit),
             "created_utc": int(s.created_utc),
             "created_date": datetime.fromtimestamp(
-                s.created_utc, tz=timezone.utc
+                s.created_utc, tz=UTC
             ).strftime("%Y-%m-%d"),
             "num_comments": s.num_comments,
             "permalink": "https://reddit.com" + s.permalink,
@@ -140,7 +138,7 @@ def api_delete():
                 edit_and_delete(comment, "comment")
                 deleted_comments += 1
             except (
-                praw.exceptions.APIException,
+                praw.exceptions.RedditAPIException,
                 prawcore.exceptions.PrawcoreException,
             ) as e:
                 errors.append(f"Comment {cid}: {e}")
@@ -153,7 +151,7 @@ def api_delete():
                 edit_and_delete(submission, "post")
                 deleted_posts += 1
             except (
-                praw.exceptions.APIException,
+                praw.exceptions.RedditAPIException,
                 prawcore.exceptions.PrawcoreException,
             ) as e:
                 errors.append(f"Post {pid}: {e}")
