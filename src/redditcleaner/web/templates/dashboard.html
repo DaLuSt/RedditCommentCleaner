@@ -313,7 +313,7 @@
         <table id="tbl-comments">
           <thead>
             <tr>
-              <th class="no-sort"><input type="checkbox" id="cb-all-comments" onchange="toggleAllComments(this)"></th>
+              <th class="no-sort"><input type="checkbox" id="cb-all-comments" onchange="toggleAll('comments', this)"></th>
               <th onclick="sortTable('comments','created_utc')">Date <span class="sort-icon">↕</span></th>
               <th onclick="sortTable('comments','subreddit')">Subreddit <span class="sort-icon">↕</span></th>
               <th onclick="sortTable('comments','score')">Score <span class="sort-icon">↕</span></th>
@@ -332,7 +332,7 @@
         <table id="tbl-posts">
           <thead>
             <tr>
-              <th class="no-sort"><input type="checkbox" id="cb-all-posts" onchange="toggleAllPosts(this)"></th>
+              <th class="no-sort"><input type="checkbox" id="cb-all-posts" onchange="toggleAll('posts', this)"></th>
               <th onclick="sortTable('posts','created_utc')">Date <span class="sort-icon">↕</span></th>
               <th onclick="sortTable('posts','subreddit')">Subreddit <span class="sort-icon">↕</span></th>
               <th onclick="sortTable('posts','score')">Score <span class="sort-icon">↕</span></th>
@@ -482,21 +482,12 @@
     updateStats();
   }
 
-  function toggleAllComments(masterCb) {
-    sorted('comments').forEach(item => {
+  function toggleAll(type, masterCb) {
+    sorted(type).forEach(item => {
       if (masterCb.checked) state.selected.add(item.id);
       else state.selected.delete(item.id);
     });
-    renderTable('comments');
-    updateStats();
-  }
-
-  function toggleAllPosts(masterCb) {
-    sorted('posts').forEach(item => {
-      if (masterCb.checked) state.selected.add(item.id);
-      else state.selected.delete(item.id);
-    });
-    renderTable('posts');
+    renderTable(type);
     updateStats();
   }
 
@@ -620,7 +611,7 @@
 
   function esc(str) {
     if (!str) return '';
-    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
 
   // Initialise stats on page load
