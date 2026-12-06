@@ -18,18 +18,24 @@ object RedditApiClient {
     /** Retrofit for authenticated API calls (oauth.reddit.com). */
     fun apiService(context: Context): RedditApiService {
         val tokenStorage = TokenStorage(context)
+        // Guards the check-then-refresh below so concurrent requests (e.g. the
+        // parallel comment/post pagination calls) can't each see the token as
+        // expired and fire their own redundant, overlapping refresh call.
+        val refreshLock = Any()
         val client = OkHttpClient.Builder()
             .addInterceptor { chain ->
                 // Refresh token if near expiry
-                val currentRefreshToken = tokenStorage.refreshToken
-                if (tokenStorage.isTokenExpired() && !currentRefreshToken.isNullOrBlank()) {
-                    runBlocking {
-                        runCatching {
-                            val resp = authService().refreshToken(
-                                refreshToken = currentRefreshToken
-                            )
-                            tokenStorage.accessToken  = resp.accessToken
-                            tokenStorage.tokenExpiryMs = System.currentTimeMillis() + resp.expiresIn * 1000L
+                synchronized(refreshLock) {
+                    val currentRefreshToken = tokenStorage.refreshToken
+                    if (tokenStorage.isTokenExpired() && !currentRefreshToken.isNullOrBlank()) {
+                        runBlocking {
+                            runCatching {
+                                val resp = authService().refreshToken(
+                                    refreshToken = currentRefreshToken
+                                )
+                                tokenStorage.accessToken  = resp.accessToken
+                                tokenStorage.tokenExpiryMs = System.currentTimeMillis() + resp.expiresIn * 1000L
+                            }
                         }
                     }
                 }
