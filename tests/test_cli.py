@@ -107,6 +107,8 @@ class TestDeleteOldComments:
         delete_old_comments(reddit, "user", 5, deleted)
 
         assert deleted == []
+        # The delete failed, so nothing should have been logged as deleted.
+        assert (tmp_path / "deleted_comments.txt").read_text(encoding="utf-8") == ""
 
 
 # ── remove_comments_with_negative_karma (mode 2) ─────────────────────────────
@@ -210,11 +212,15 @@ class TestDeleteOldPosts:
 
     def test_continues_after_error(self, monkeypatch, tmp_path):
         monkeypatch.chdir(tmp_path)
-        bad = _submission(age_days=10)
+        bad = _submission(age_days=10, name="t3_bad")
         bad.edit.side_effect = praw.exceptions.RedditAPIException(["ERR", "bad", None])
-        good = _submission(age_days=10)
+        good = _submission(age_days=10, name="t3_good")
         reddit = _reddit_with([bad, good], "submissions")
 
         count = delete_old_posts(reddit, "user", 5)
 
         assert count == 1
+        # Only the successful deletion should be logged, not the failed one.
+        lines = (tmp_path / "deleted_posts.txt").read_text(encoding="utf-8").strip().splitlines()
+        assert len(lines) == 1
+        assert json.loads(lines[0])["id"] == "t3_good"

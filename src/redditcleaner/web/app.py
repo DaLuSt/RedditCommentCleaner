@@ -134,8 +134,9 @@ def api_delete():
         for cid in comment_ids:
             try:
                 comment = reddit.comment(cid)
-                cf.write(json.dumps(build_deletion_record(comment, "comment", "web")) + "\n")
+                record = build_deletion_record(comment, "comment", "web")
                 edit_and_delete(comment, "comment")
+                cf.write(json.dumps(record) + "\n")
                 deleted_comments += 1
             except (
                 praw.exceptions.RedditAPIException,
@@ -147,8 +148,9 @@ def api_delete():
         for pid in post_ids:
             try:
                 submission = reddit.submission(pid)
-                pf.write(json.dumps(build_deletion_record(submission, "post", "web")) + "\n")
+                record = build_deletion_record(submission, "post", "web")
                 edit_and_delete(submission, "post")
+                pf.write(json.dumps(record) + "\n")
                 deleted_posts += 1
             except (
                 praw.exceptions.RedditAPIException,

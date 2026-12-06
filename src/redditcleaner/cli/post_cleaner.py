@@ -48,9 +48,10 @@ def delete_old_posts(reddit, username, days_old, *, dry_run=False):
                 posts_deleted += 1
                 continue
 
-            log_file.write(json.dumps(build_deletion_record(submission, "post", "cli")) + "\n")
+            record = build_deletion_record(submission, "post", "cli")
             try:
                 edit_and_delete(submission, "post")
+                log_file.write(json.dumps(record) + "\n")
                 posts_deleted += 1
                 print(f"\n  Deleted post: {submission.title}")
             except (praw.exceptions.RedditAPIException, prawcore.exceptions.TooManyRequests) as e:
