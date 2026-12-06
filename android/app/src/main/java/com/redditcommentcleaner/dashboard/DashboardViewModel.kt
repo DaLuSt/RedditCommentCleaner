@@ -76,6 +76,19 @@ class DashboardViewModel(private val context: Context) : ViewModel() {
 
     // ── Delete selected ───────────────────────────────────────────────────────
 
+    /**
+     * Reddit's api/editusertext and api/del endpoints can return HTTP 200 with
+     * a non-empty `json.errors` array to report an API-level failure. Retrofit
+     * only throws on transport/HTTP errors, so a "successful" call still needs
+     * its body checked for this.
+     */
+    @Suppress("UNCHECKED_CAST")
+    private fun hasApiErrors(response: Any?): Boolean {
+        val json = (response as? Map<String, Any?>)?.get("json") as? Map<String, Any?>
+        val errors = json?.get("errors") as? List<*>
+        return errors?.isNotEmpty() == true
+    }
+
     fun deleteSelected() {
         val selectedComments = _comments.value.orEmpty().filter { it.selected }
         val selectedPosts    = _posts.value.orEmpty().filter { it.selected }
@@ -88,20 +101,27 @@ class DashboardViewModel(private val context: Context) : ViewModel() {
             runCatching {
                 for (item in selectedComments) {
                     runCatching { api.editItem(item.data.name) }
-                    api.deleteItem(item.data.name)
+                    val response = api.deleteItem(item.data.name)
+                    if (hasApiErrors(response)) {
+                        error("Reddit API reported an error deleting comment ${item.data.name}")
+                    }
                     done++
                     _uiState.postValue(UiState.DeleteProgress(done, total))
+                    // Remove this item now, not after the whole batch — if a later
+                    // item throws, everything deleted so far must stay gone from the UI.
+                    _comments.postValue(_comments.value.orEmpty().filterNot { it.data.name == item.data.name })
                 }
                 for (item in selectedPosts) {
                     // Only self-posts can be edited; link posts can still be deleted
                     if (item.data.isSelf) runCatching { api.editItem(item.data.name) }
-                    api.deleteItem(item.data.name)
+                    val response = api.deleteItem(item.data.name)
+                    if (hasApiErrors(response)) {
+                        error("Reddit API reported an error deleting post ${item.data.name}")
+                    }
                     done++
                     _uiState.postValue(UiState.DeleteProgress(done, total))
+                    _posts.postValue(_posts.value.orEmpty().filterNot { it.data.name == item.data.name })
                 }
-                // Remove deleted items from lists
-                _comments.postValue(_comments.value.orEmpty().filterNot { it.selected })
-                _posts.postValue(_posts.value.orEmpty().filterNot { it.selected })
                 _uiState.postValue(UiState.DeleteDone)
             }.onFailure {
                 _uiState.postValue(UiState.Error("Delete failed: ${it.message}"))
