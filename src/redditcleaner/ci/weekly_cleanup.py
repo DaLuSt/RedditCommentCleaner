@@ -91,10 +91,11 @@ def main(dry_run: bool = False):
             if dry_run:
                 print(f"  [DRY RUN] Would delete comment (score={comment.score}) in r/{comment.subreddit}: {comment.body[:80]!r}")
             else:
-                with open("deleted_comments.txt", "a", encoding="utf-8") as f:
-                    f.write(json.dumps(build_deletion_record(comment, "comment", "ci")) + "\n")
+                record = build_deletion_record(comment, "comment", "ci")
                 try:
                     edit_and_delete(comment, "comment")
+                    with open("deleted_comments.txt", "a", encoding="utf-8") as f:
+                        f.write(json.dumps(record) + "\n")
                     comments_deleted += 1
                     print(f"  Deleted comment (score={comment.score}) in r/{comment.subreddit}")
                 except (praw.exceptions.RedditAPIException, prawcore.exceptions.TooManyRequests) as e:
@@ -108,10 +109,11 @@ def main(dry_run: bool = False):
             if dry_run:
                 print(f"  [DRY RUN] Would delete post '{submission.title}' (score={submission.score}) in r/{submission.subreddit}")
             else:
-                with open("deleted_posts.txt", "a", encoding="utf-8") as f:
-                    f.write(json.dumps(build_deletion_record(submission, "post", "ci")) + "\n")
+                record = build_deletion_record(submission, "post", "ci")
                 try:
                     edit_and_delete(submission, "post")
+                    with open("deleted_posts.txt", "a", encoding="utf-8") as f:
+                        f.write(json.dumps(record) + "\n")
                     posts_deleted += 1
                     print(f"  Deleted post '{submission.title}' (score={submission.score}) in r/{submission.subreddit}")
                 except (praw.exceptions.RedditAPIException, prawcore.exceptions.TooManyRequests) as e:

@@ -55,9 +55,10 @@ def delete_old_comments(reddit, username, days_old, comments_deleted, *, dry_run
                 comments_deleted.append(comment)
                 continue
 
-            log_file.write(json.dumps(build_deletion_record(comment, "comment", "cli-mode-1")) + "\n")
+            record = build_deletion_record(comment, "comment", "cli-mode-1")
             try:
                 edit_and_delete(comment, "comment")
+                log_file.write(json.dumps(record) + "\n")
                 comments_deleted.append(comment)
             except (praw.exceptions.RedditAPIException, prawcore.exceptions.TooManyRequests) as e:
                 print(f"\n  Error deleting comment: {e}")
@@ -95,9 +96,10 @@ def remove_comments_with_negative_karma(reddit, username, comments_deleted, *, d
                 comments_deleted.append(comment)
                 continue
 
-            log_file.write(json.dumps(build_deletion_record(comment, "comment", "cli-mode-2")) + "\n")
+            record = build_deletion_record(comment, "comment", "cli-mode-2")
             try:
                 edit_and_delete(comment, "comment")
+                log_file.write(json.dumps(record) + "\n")
                 comments_deleted.append(comment)
             except (praw.exceptions.RedditAPIException, prawcore.exceptions.TooManyRequests) as e:
                 print(f"\n  Error removing comment: {e}")
@@ -143,9 +145,10 @@ def remove_comments_with_one_karma_and_no_replies(
                 comments_deleted.append(comment)
                 continue
 
-            log_file.write(json.dumps(build_deletion_record(comment, "comment", "cli-mode-3")) + "\n")
+            record = build_deletion_record(comment, "comment", "cli-mode-3")
             try:
                 edit_and_delete(comment, "comment")
+                log_file.write(json.dumps(record) + "\n")
                 comments_deleted.append(comment)
             except (praw.exceptions.RedditAPIException, prawcore.exceptions.TooManyRequests) as e:
                 print(f"\n  Error removing comment: {e}")

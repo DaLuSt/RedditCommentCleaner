@@ -2,6 +2,7 @@
 
 from unittest.mock import MagicMock, patch
 
+import praw
 import pytest
 
 from redditcleaner.web.app import app as flask_app
@@ -131,3 +132,29 @@ class TestApiDelete:
         assert data["deleted_posts"]    == 0
         mock_comment.edit.assert_called_once_with(".")
         mock_comment.delete.assert_called_once()
+
+    def test_failed_delete_is_not_logged(self, authed_client, tmp_path, monkeypatch):
+        monkeypatch.setattr("redditcleaner.web.app.DELETED_COMMENTS_FILE", str(tmp_path / "deleted_comments.txt"))
+        monkeypatch.setattr("redditcleaner.web.app.DELETED_POSTS_FILE",    str(tmp_path / "deleted_posts.txt"))
+
+        mock_comment = MagicMock()
+        mock_comment.created_utc = 1700000000.0
+        mock_comment.score       = -1
+        mock_comment.name        = "t1_abc123"
+        mock_comment.subreddit   = "testsubreddit"
+        mock_comment.permalink   = "/r/testsubreddit/comments/abc/test/abc123/"
+        mock_comment.body        = "bad comment"
+        mock_comment.edit.side_effect = praw.exceptions.RedditAPIException(["ERR", "bad", None])
+
+        mock_reddit = MagicMock()
+        mock_reddit.comment.return_value = mock_comment
+
+        with patch("redditcleaner.web.app.praw.Reddit", return_value=mock_reddit):
+            resp = authed_client.post("/api/delete", json={"comment_ids": ["abc"], "post_ids": []})
+
+        assert resp.status_code == 200
+        data = resp.get_json()
+        assert data["deleted_comments"] == 0
+        assert len(data["errors"]) == 1
+        # The edit/delete failed, so nothing should have been logged as deleted.
+        assert (tmp_path / "deleted_comments.txt").read_text(encoding="utf-8") == ""
