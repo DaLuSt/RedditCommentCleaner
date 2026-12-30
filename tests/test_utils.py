@@ -164,6 +164,32 @@ class TestEditAndDelete:
         item.edit.assert_called_once_with(".")
         item.delete.assert_called_once()
 
+    def test_edits_self_post(self, monkeypatch):
+        monkeypatch.setattr("redditcleaner.utils.time.sleep", lambda _s: None)
+        item = MagicMock(is_self=True)
+        edit_and_delete(item, "post")
+        item.edit.assert_called_once_with(".")
+        item.delete.assert_called_once()
+
+    def test_skips_edit_for_link_post(self, monkeypatch):
+        """Link posts (is_self=False) have no editable body — edit() must
+        be skipped, or the real Reddit API call would fail (see repo issue
+        about link-post deletion)."""
+        monkeypatch.setattr("redditcleaner.utils.time.sleep", lambda _s: None)
+        item = MagicMock(is_self=False)
+        edit_and_delete(item, "post")
+        item.edit.assert_not_called()
+        item.delete.assert_called_once()
+
+    def test_comment_without_is_self_attribute_is_still_edited(self, monkeypatch):
+        """Comments have no is_self concept at all — getattr's default
+        must keep them on the edit-then-delete path."""
+        monkeypatch.setattr("redditcleaner.utils.time.sleep", lambda _s: None)
+        item = SimpleNamespace(edit=MagicMock(), delete=MagicMock())
+        edit_and_delete(item, "comment")
+        item.edit.assert_called_once_with(".")
+        item.delete.assert_called_once()
+
 
 # ── get_days_old ──────────────────────────────────────────────────────────────
 
