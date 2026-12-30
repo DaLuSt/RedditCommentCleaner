@@ -142,7 +142,7 @@ def api_delete():
                 praw.exceptions.RedditAPIException,
                 prawcore.exceptions.PrawcoreException,
             ) as e:
-                errors.append(f"Comment {cid}: {e}")
+                errors.append(f"Comment {cid}: {type(e).__name__}")
 
     with open(DELETED_POSTS_FILE, "a", encoding="utf-8") as pf:
         for pid in post_ids:
@@ -156,7 +156,7 @@ def api_delete():
                 praw.exceptions.RedditAPIException,
                 prawcore.exceptions.PrawcoreException,
             ) as e:
-                errors.append(f"Post {pid}: {e}")
+                errors.append(f"Post {pid}: {type(e).__name__}")
 
     return jsonify(
         deleted_comments=len(deleted_comment_ids),

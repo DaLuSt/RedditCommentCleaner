@@ -135,6 +135,8 @@ The workflow at `.github/workflows/weekly-cleanup.yml` runs every **Sunday at 00
 - `score < 1` (any age)
 - `score == 1` AND older than 14 days
 
+**Privacy:** this workflow runs in a public repository's Actions log. It never prints or writes item content, titles, subreddits, links, ids, or the Reddit username to the log — only counts and error types — and it does not write or upload `deleted_comments.txt` / `deleted_posts.txt`. Those per-item logs are a feature of the local CLI scripts and the web app only.
+
 ### Setup
 
 Add these secrets in **Settings → Secrets and variables → Actions**:
@@ -148,7 +150,7 @@ Add these secrets in **Settings → Secrets and variables → Actions**:
 
 ### Running locally
 
-`weekly_cleanup` also reads from `Credentials.txt` as a fallback when env vars are absent, so you can run it locally the same way as the other CLI scripts:
+`weekly_cleanup` also reads from `Credentials.txt` as a fallback when env vars are absent, so you can run it locally the same way as the other CLI scripts. Note that, unlike the CLI scripts, it never writes `deleted_comments.txt` / `deleted_posts.txt` — by design, since it's meant to be safe to run in a public repository's CI:
 
 ```bash
 python -m redditcleaner.ci.weekly_cleanup
@@ -161,10 +163,10 @@ python -m redditcleaner.ci.weekly_cleanup
 
 | File | Created by | Format |
 |------|-----------|--------|
-| `deleted_comments.txt` | all scripts | JSON lines — one object per deleted comment |
-| `deleted_posts.txt` | all scripts | JSON lines — one object per deleted post |
+| `deleted_comments.txt` | CLI scripts, web app | JSON lines — one object per deleted comment |
+| `deleted_posts.txt` | CLI scripts, web app | JSON lines — one object per deleted post |
 
-Both files are excluded from git (`.gitignore`) and uploaded as GitHub Actions artifacts (retained 90 days).
+Both files are excluded from git (`.gitignore`). They are never written by `weekly_cleanup` or uploaded as workflow artifacts, since that workflow runs in this public repository's Actions log.
 
 ---
 

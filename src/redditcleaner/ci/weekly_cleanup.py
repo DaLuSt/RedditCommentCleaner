@@ -17,17 +17,23 @@ Optional environment variables:
 Usage:
     python -m redditcleaner.ci.weekly_cleanup             # normal run
     python -m redditcleaner.ci.weekly_cleanup --dry-run   # preview only, nothing deleted
+
+Privacy note:
+    This script runs in a public repository's Actions log. It never prints or
+    writes item content, titles, subreddits, links, ids, or the Reddit
+    username — only counts and error types. Deletion logs with that detail
+    are a feature of the local CLI scripts and the web app, not of this
+    script.
 """
 
 import argparse
-import json
 import os
 from datetime import UTC, datetime
 
 import praw
 import prawcore
 
-from redditcleaner.utils import build_deletion_record, edit_and_delete
+from redditcleaner.utils import edit_and_delete
 
 AGE_THRESHOLD_DAYS = 14
 
@@ -76,7 +82,8 @@ def main(dry_run: bool = False):
         user_agent="commentCleaner",
     )
 
-    print(f"Authenticated as: {reddit.user.me()}")
+    reddit.user.me()  # verifies auth; result intentionally not printed
+    print("Authenticated.")
     print(f"Criteria: score < 1  OR  (score == 1 AND older than {AGE_THRESHOLD_DAYS} days)")
     if dry_run:
         print("DRY RUN — no items will be edited or deleted\n")
@@ -89,17 +96,14 @@ def main(dry_run: bool = False):
     for comment in reddit.redditor(username).comments.new(limit=None):
         if _should_delete(comment):
             if dry_run:
-                print(f"  [DRY RUN] Would delete comment (score={comment.score}) in r/{comment.subreddit}: {comment.body[:80]!r}")
+                print(f"  [DRY RUN] Would delete comment (score={comment.score})")
             else:
-                record = build_deletion_record(comment, "comment", "ci")
                 try:
                     edit_and_delete(comment, "comment")
-                    with open("deleted_comments.txt", "a", encoding="utf-8") as f:
-                        f.write(json.dumps(record) + "\n")
                     comments_deleted += 1
-                    print(f"  Deleted comment (score={comment.score}) in r/{comment.subreddit}")
+                    print(f"  Deleted comment (score={comment.score})")
                 except (praw.exceptions.RedditAPIException, prawcore.exceptions.TooManyRequests) as e:
-                    print(f"  Error deleting comment {comment.id}: {e}")
+                    print(f"  Error deleting comment: {type(e).__name__}")
 
     # ── Posts ─────────────────────────────────────────────────────────────
     posts_deleted = 0
@@ -107,17 +111,14 @@ def main(dry_run: bool = False):
     for submission in reddit.redditor(username).submissions.new(limit=None):
         if _should_delete(submission):
             if dry_run:
-                print(f"  [DRY RUN] Would delete post '{submission.title}' (score={submission.score}) in r/{submission.subreddit}")
+                print(f"  [DRY RUN] Would delete post (score={submission.score})")
             else:
-                record = build_deletion_record(submission, "post", "ci")
                 try:
                     edit_and_delete(submission, "post")
-                    with open("deleted_posts.txt", "a", encoding="utf-8") as f:
-                        f.write(json.dumps(record) + "\n")
                     posts_deleted += 1
-                    print(f"  Deleted post '{submission.title}' (score={submission.score}) in r/{submission.subreddit}")
+                    print(f"  Deleted post (score={submission.score})")
                 except (praw.exceptions.RedditAPIException, prawcore.exceptions.TooManyRequests) as e:
-                    print(f"  Error deleting post {submission.id}: {e}")
+                    print(f"  Error deleting post: {type(e).__name__}")
 
     if dry_run:
         print("\nDry run complete — nothing was deleted.")
