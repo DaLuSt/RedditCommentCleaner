@@ -4,10 +4,11 @@
 
 RedditCommentCleaner is a Python tool that allows Reddit users to bulk-delete their own comments and posts using the [PRAW](https://praw.readthedocs.io/) (Python Reddit API Wrapper) library. Before deletion, each item is edited to `"."` to prevent content-scraping tools from capturing the original text.
 
-It ships in four forms:
+It ships in five forms:
 - **CLI scripts** — interactive terminal tools (`redditcleaner.cli.comment_cleaner`, `redditcleaner.cli.post_cleaner`)
 - **Web app** — browser-based dashboard for filtering and selectively deleting items (`redditcleaner.web.app`)
 - **Android app** — native Kotlin app with OAuth PKCE flow (`android/`)
+- **Static GitHub Pages prototype** — zero-backend browser dashboard using the same PKCE flow (`docs/`)
 - **CI/CD** — automated weekly GitHub Actions run that deletes items with score < 1 (or score == 1 and older than 14 days)
 
 **Current version:** 1.8.0
@@ -43,6 +44,10 @@ RedditCommentCleaner/
 │       ├── api/                   # RedditApiClient, RedditApiService
 │       ├── dashboard/             # DashboardActivity, DashboardViewModel
 │       └── util/                  # TokenStorage, PkceHelper
+├── docs/                          # Static GitHub Pages prototype — no backend at all
+│   ├── index.html                 # Login/setup screen + dashboard shell
+│   ├── app.js                     # OAuth2 PKCE flow + direct oauth.reddit.com calls
+│   └── README.md                  # Setup steps, status, known limitations
 ├── tests/                         # pytest suite (mirrors src/ layout)
 │   ├── conftest.py
 │   ├── test_cli.py
@@ -216,6 +221,21 @@ Key characteristics:
 - Tokens stored in **EncryptedSharedPreferences**
 - Edit → delete performed for each item before removal (same scraping prevention as the Python tools)
 - Requires registering an **installed app** at `https://www.reddit.com/prefs/apps` (redirect URI: `redditcommentcleaner://auth`)
+
+---
+
+## Static GitHub Pages Prototype (`docs/`)
+
+A static, backend-free prototype of the dashboard, served via GitHub Pages. Pages is configured with **Source: GitHub Actions**; `.github/workflows/pages.yml` builds and deploys the `docs/` folder on every push to `main` that touches it, using the official `configure-pages`/`upload-pages-artifact`/`deploy-pages` actions (permissions scoped to `contents: read`, `pages: write`, `id-token: write` on the deploy job and the `github-pages` environment). It has no server at all — not even the Flask app's Python process.
+
+Key characteristics:
+- Same **OAuth2 PKCE** flow as the Android app (installed-app/public-client, no client secret) — `code_verifier`/`code_challenge` generated client-side with the Web Crypto API
+- Calls `oauth.reddit.com` directly from the browser via `fetch()`. This only works because `oauth.reddit.com` and `www.reddit.com/api/v1/authorize`+`/access_token` return permissive CORS headers (`Access-Control-Allow-Origin: *`) — confirmed by direct `curl -X OPTIONS` preflight testing (see issue #77). No proxy or server of any kind is involved.
+- Tokens are **temporary** (`duration=temporary`, no refresh token requested) and kept in `sessionStorage` — cleared on tab close, never written to disk
+- `client_id` is entered via a setup form and saved to `localStorage` (not secret for a public/installed client)
+- Mirrors `dashboard.html`'s filtering/sorting/selection/delete-selected UI and the same "only remove items that actually finished deleting" behavior fixed for issues #58/#60/#61
+- **Status: prototype.** Built and verified with a headless-browser (Playwright) test against mocked Reddit API responses; **not yet tested end-to-end against live Reddit**. See `docs/README.md` for setup steps and known limitations.
+- Cannot replace the weekly automated cleanup (`weekly-cleanup.yml`) — a static page can't run unattended on a schedule; that stays a GitHub Actions workflow.
 
 ---
 
