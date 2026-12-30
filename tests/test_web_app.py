@@ -191,3 +191,28 @@ class TestApiDelete:
         assert len(data["errors"]) == 1
         # The edit/delete failed, so nothing should have been logged as deleted.
         assert (tmp_path / "deleted_comments.txt").read_text(encoding="utf-8") == ""
+
+    def test_delete_error_does_not_leak_raw_exception_text(self, authed_client, tmp_path, monkeypatch):
+        """Only the exception type, never its message, should reach the browser."""
+        monkeypatch.setattr("redditcleaner.web.app.DELETED_COMMENTS_FILE", str(tmp_path / "deleted_comments.txt"))
+        monkeypatch.setattr("redditcleaner.web.app.DELETED_POSTS_FILE",    str(tmp_path / "deleted_posts.txt"))
+
+        secret_detail = "internal reddit api detail that should not reach the browser"
+        mock_comment = MagicMock()
+        mock_comment.created_utc = 1700000000.0
+        mock_comment.score       = -1
+        mock_comment.name        = "t1_abc123"
+        mock_comment.subreddit   = "testsubreddit"
+        mock_comment.permalink   = "/r/testsubreddit/comments/abc/test/abc123/"
+        mock_comment.body        = "bad comment"
+        mock_comment.edit.side_effect = praw.exceptions.RedditAPIException(["RATELIMIT", secret_detail, None])
+
+        mock_reddit = MagicMock()
+        mock_reddit.comment.return_value = mock_comment
+
+        with patch("redditcleaner.web.app.praw.Reddit", return_value=mock_reddit):
+            resp = authed_client.post("/api/delete", json={"comment_ids": ["abc"], "post_ids": []})
+
+        data = resp.get_json()
+        assert secret_detail not in resp.get_data(as_text=True)
+        assert "RedditAPIException" in data["errors"][0]

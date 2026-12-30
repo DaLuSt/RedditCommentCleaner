@@ -64,9 +64,11 @@ Runtime files not tracked in git (`Credentials.txt`, if used) and log files (`de
 
 | File | Created by | Contents |
 |---|---|---|
-| `deleted_comments.txt` | CLI scripts, web app, CI | JSON lines — one object per deleted comment |
-| `deleted_posts.txt` | CLI scripts, web app, CI | JSON lines — one object per deleted post |
+| `deleted_comments.txt` | CLI scripts, web app | JSON lines — one object per deleted comment |
+| `deleted_posts.txt` | CLI scripts, web app | JSON lines — one object per deleted post |
 | `Credentials.txt` | User | Reddit API credentials (CLI use only) |
+
+`weekly_cleanup.py` (used by the CI workflow) deliberately never writes these files or prints item content — see its section below.
 
 ---
 
@@ -157,7 +159,9 @@ Supports `--dry-run` flag.
 
 ### `src/redditcleaner/ci/weekly_cleanup.py`
 
-Non-interactive script designed for CI. Reads credentials from environment variables (falling back to `Credentials.txt`) and deletes all comments **and** posts with `score < 1` or `score == 1` AND older than 14 days. Logs each deleted item to `deleted_comments.txt` / `deleted_posts.txt`.
+Non-interactive script designed for CI. Reads credentials from environment variables (falling back to `Credentials.txt`) and deletes all comments **and** posts with `score < 1` or `score == 1` AND older than 14 days.
+
+**Privacy:** this script runs in a public repository's Actions log, so it never prints or persists item content, titles, subreddits, links, ids, or the Reddit username — only counts and exception type names. Unlike the CLI scripts, it never writes `deleted_comments.txt` / `deleted_posts.txt` at all.
 
 Supports `--dry-run` flag (or `DRY_RUN=1` env var).
 
@@ -236,7 +240,8 @@ Runs on every push and pull request to `main`. Two jobs:
 1. Checks out the repo
 2. Installs the package (`pip install -e .`)
 3. Runs `python -m redditcleaner.ci.weekly_cleanup` with Reddit credentials from repository secrets
-4. Uploads `deleted_comments.txt` and `deleted_posts.txt` as workflow artifacts (retained 90 days)
+
+No deletion logs are written or uploaded — see the privacy note under `weekly_cleanup.py` above. The job has `permissions: contents: read` (least privilege; same on `ci.yml`).
 
 **Criteria:** deletes all comments and posts where `score < 1` OR (`score == 1` AND older than 14 days).
 
