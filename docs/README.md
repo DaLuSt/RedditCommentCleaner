@@ -45,11 +45,16 @@ interactive dashboard looks like.
 5. Save — note the **client ID** (the string under the app name, *not* the
    same thing as a client secret — installed apps don't have one)
 
-### 2. Enable GitHub Pages for this repo
+### 2. GitHub Pages deployment
 
-**Settings → Pages → Source: Deploy from a branch → Branch: `main`, folder:
-`/docs`.** (I can't flip this toggle myself — repo settings writes are
-blocked from this session, same as the Issues feature earlier.)
+Pages is configured with **Source: GitHub Actions** (Settings → Pages). The
+workflow at
+[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) builds and
+deploys everything under `docs/` on every push to `main` that touches that
+folder, using GitHub's official `configure-pages` /
+`upload-pages-artifact` / `deploy-pages` actions — no "deploy from a
+branch" setting to maintain, and no separate build step since this is
+already static HTML/JS.
 
 ### 3. Open the page and configure it
 

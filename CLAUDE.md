@@ -222,7 +222,7 @@ Key characteristics:
 
 ## Static GitHub Pages Prototype (`docs/`)
 
-A static, backend-free prototype of the dashboard, served via GitHub Pages (Settings → Pages → Deploy from branch → `main` → `/docs`). It has no server at all — not even the Flask app's Python process.
+A static, backend-free prototype of the dashboard, served via GitHub Pages. Pages is configured with **Source: GitHub Actions**; `.github/workflows/pages.yml` builds and deploys the `docs/` folder on every push to `main` that touches it, using the official `configure-pages`/`upload-pages-artifact`/`deploy-pages` actions (permissions scoped to `contents: read`, `pages: write`, `id-token: write` on the deploy job and the `github-pages` environment). It has no server at all — not even the Flask app's Python process.
 
 Key characteristics:
 - Same **OAuth2 PKCE** flow as the Android app (installed-app/public-client, no client secret) — `code_verifier`/`code_challenge` generated client-side with the Web Crypto API
