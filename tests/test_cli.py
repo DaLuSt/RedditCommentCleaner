@@ -27,7 +27,7 @@ def _comment(score=0, age_days=0, replies=None, body="hello", subreddit="python"
     return comment
 
 
-def _submission(score=0, age_days=0, title="A post", subreddit="python", name="t3_xyz", num_comments=0):
+def _submission(score=0, age_days=0, title="A post", subreddit="python", name="t3_xyz", num_comments=0, is_self=True):
     submission = MagicMock()
     submission.created_utc = time.time() - age_days * 86400
     submission.score = score
@@ -36,6 +36,7 @@ def _submission(score=0, age_days=0, title="A post", subreddit="python", name="t
     submission.name = name
     submission.permalink = f"/r/{subreddit}/comments/{name}/"
     submission.num_comments = num_comments
+    submission.is_self = is_self
     return submission
 
 
@@ -247,3 +248,16 @@ class TestDeleteOldPosts:
         lines = (tmp_path / "deleted_posts.txt").read_text(encoding="utf-8").strip().splitlines()
         assert len(lines) == 1
         assert json.loads(lines[0])["id"] == "t3_good"
+
+    def test_deletes_link_post_without_editing_it(self, monkeypatch, tmp_path):
+        """Link posts (is_self=False) have no editable body — editing one
+        would fail against the real Reddit API, so edit() must be skipped."""
+        monkeypatch.chdir(tmp_path)
+        link_post = _submission(age_days=10, is_self=False)
+        reddit = _reddit_with([link_post], "submissions")
+
+        count = delete_old_posts(reddit, "user", 5)
+
+        assert count == 1
+        link_post.edit.assert_not_called()
+        link_post.delete.assert_called_once()

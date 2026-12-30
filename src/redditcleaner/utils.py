@@ -122,11 +122,16 @@ def build_deletion_record(item, item_type, source):
 def edit_and_delete(item, label):
     """Edit *item* to "." then delete it, retrying on rate limits.
 
+    Link posts have no editable body — ``is_self`` is False — so the edit
+    step is skipped for them; comments have no ``is_self`` attribute at all
+    and are always edited.
+
     Args:
         item: A PRAW Comment or Submission.
         label (str): "comment" or "post" — used in retry log messages.
     """
-    _with_retry(lambda: item.edit("."), f"{label} edit")
+    if getattr(item, "is_self", True):
+        _with_retry(lambda: item.edit("."), f"{label} edit")
     _with_retry(item.delete, f"{label} delete")
 
 

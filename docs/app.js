@@ -243,12 +243,17 @@ function apiErrorsFrom(responseBody) {
     : [];
 }
 
-async function editAndDelete(fullname) {
-  const editResp = await redditPost('/api/editusertext', { thing_id: fullname, text: '.' });
-  if (!editResp.ok) throw new Error(`edit failed (HTTP ${editResp.status})`);
-  const editBody = await editResp.json().catch(() => ({}));
-  const editErrors = apiErrorsFrom(editBody);
-  if (editErrors.length > 0) throw new Error(`edit rejected: ${JSON.stringify(editErrors[0])}`);
+async function editAndDelete(fullname, isSelf = true) {
+  // Link posts have no editable body (is_self === false) — editing one
+  // fails, so skip straight to delete. Comments have no is_self concept
+  // and are always edited.
+  if (isSelf) {
+    const editResp = await redditPost('/api/editusertext', { thing_id: fullname, text: '.' });
+    if (!editResp.ok) throw new Error(`edit failed (HTTP ${editResp.status})`);
+    const editBody = await editResp.json().catch(() => ({}));
+    const editErrors = apiErrorsFrom(editBody);
+    if (editErrors.length > 0) throw new Error(`edit rejected: ${JSON.stringify(editErrors[0])}`);
+  }
 
   const delResp = await redditPost('/api/del', { id: fullname });
   if (!delResp.ok) throw new Error(`delete failed (HTTP ${delResp.status})`);
@@ -462,7 +467,7 @@ async function deleteSelected() {
   for (const item of selectedPosts) {
     setLoader(true, `Deleting ${done + 1}/${total}…`);
     try {
-      await editAndDelete(item.id);
+      await editAndDelete(item.id, item.is_self);
       state.posts = state.posts.filter(p => p.id !== item.id);
       state.selected.delete(item.id);
     } catch (e) {
