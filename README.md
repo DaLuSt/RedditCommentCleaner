@@ -2,13 +2,14 @@
 
 Bulk-delete your Reddit comments and posts. Each item is edited to `"."` before deletion to prevent content-scraping tools from capturing the original text.
 
-Available in four forms:
+Available in five forms:
 
 | Mode | Description |
 |------|-------------|
 | **CLI** | Interactive terminal scripts (`redditcleaner.cli.comment_cleaner`, `redditcleaner.cli.post_cleaner`) |
 | **Web app** | Browser dashboard — filter, select, and delete items visually |
 | **Android** | Native Kotlin app with OAuth PKCE flow (`android/`) |
+| **GitHub Pages prototype** | Zero-backend browser dashboard, same OAuth PKCE flow (`docs/`) |
 | **CI/CD** | Automated weekly GitHub Actions run (score < 1, or score == 1 + older than 14 days) |
 
 ---
@@ -115,6 +116,14 @@ See [`android/SETUP.md`](android/SETUP.md) for full build and run instructions.
 3. Build: `cd android && ./gradlew assembleDebug`
 
 **Play Store release:** see [`android/SETUP.md`](android/SETUP.md) for signing config, ProGuard, and the privacy policy requirement.
+
+---
+
+## GitHub Pages prototype
+
+A static, backend-free dashboard served from `docs/` via GitHub Pages — no Flask process, no server of any kind. It uses the same OAuth 2.0 PKCE flow as the Android app, calling `oauth.reddit.com` directly from the browser (Reddit's OAuth endpoints allow cross-origin requests — see [issue #77](https://github.com/DaLuSt/RedditCommentCleaner/issues/77)).
+
+**Status: prototype.** Verified with a headless-browser test against mocked Reddit API responses; not yet tested end-to-end against a live Reddit account. See [`docs/README.md`](docs/README.md) for setup steps and known limitations. It can't replace the weekly automated cleanup below — a static page can't run unattended on a schedule.
 
 ---
 

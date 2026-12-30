@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RedditCommentCleaner — Static Dashboard (Prototype)</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #1a1a1b;
+      --surface: #272729;
+      --border: #343536;
+      --text: #d7dadc;
+      --muted: #818384;
+      --accent: #ff4500;
+      --accent-hover: #cc3700;
+      --negative: #ff585b;
+      --low: #ff9900;
+      --positive: #46d160;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 0.875rem;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Login / Setup screen ── */
+    #login-screen {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2rem;
+      width: 100%;
+      max-width: 460px;
+    }
+    .card h1 { color: var(--accent); font-size: 1.3rem; margin-bottom: 0.25rem; }
+    .card p.sub { color: var(--muted); font-size: 0.8rem; margin-bottom: 1.5rem; }
+    .banner {
+      background: rgba(255,153,0,0.08);
+      border: 1px solid var(--low);
+      color: var(--low);
+      border-radius: 4px;
+      padding: 0.65rem 0.85rem;
+      font-size: 0.78rem;
+      margin-bottom: 1.25rem;
+      line-height: 1.5;
+    }
+    .field { margin-bottom: 1rem; }
+    .field label {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 0.3rem;
+    }
+    .field input {
+      width: 100%;
+      padding: 0.55rem 0.7rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      font-size: 0.85rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .field input:focus { outline: none; border-color: var(--accent); }
+    .field .hint { font-size: 0.72rem; color: var(--muted); margin-top: 0.3rem; line-height: 1.4; }
+    .field .hint code { color: var(--text); background: var(--bg); padding: 0.05rem 0.3rem; border-radius: 3px; }
+
+    .btn {
+      display: inline-block;
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border-radius: 4px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: center;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--border); color: var(--text); }
+    .btn-secondary:hover { background: #444; }
+    .btn-danger { background: var(--negative); color: #fff; }
+    .btn-danger:hover { background: #c0393b; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    details.setup { margin-top: 1.25rem; }
+    details.setup summary { cursor: pointer; color: var(--muted); font-size: 0.78rem; margin-bottom: 0.75rem; }
+    details.setup summary:hover { color: var(--text); }
+
+    /* ── App shell (reused from the Flask dashboard's design) ── */
+    #app-screen { display: none; flex: 1; flex-direction: column; }
+    #app-screen.visible { display: flex; }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    header h1 { color: var(--accent); font-size: 1.1rem; font-weight: 700; }
+    header .user { display: flex; align-items: center; gap: 0.75rem; color: var(--muted); font-size: 0.8rem; }
+    .btn-logout {
+      padding: 0.3rem 0.75rem;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: border-color 0.15s;
+    }
+    .btn-logout:hover { border-color: var(--accent); color: var(--accent); }
+
+    .layout { display: grid; grid-template-columns: 220px 1fr; flex: 1; min-height: 0; }
+
+    aside {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 1.25rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      overflow-y: auto;
+    }
+    aside h2 { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 0.5rem; }
+
+    .filter-group { display: flex; flex-direction: column; gap: 0.6rem; }
+    .filter-row label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 0.2rem; }
+    .filter-row input[type="number"] {
+      width: 100%;
+      padding: 0.45rem 0.6rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+    .filter-row input:focus { outline: none; border-color: var(--accent); }
+
+    .select-row { display: flex; gap: 0.4rem; }
+    .select-row .btn { flex: 1; padding: 0.4rem 0.3rem; font-size: 0.75rem; }
+
+    .divider { border: none; border-top: 1px solid var(--border); }
+
+    #delete-btn { margin-top: auto; }
+    .selected-count { text-align: center; font-size: 0.75rem; color: var(--muted); }
+
+    main { display: flex; flex-direction: column; overflow: hidden; }
+
+    .stats-bar {
+      padding: 0.6rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: var(--surface);
+      flex-wrap: wrap;
+    }
+    .stats-bar span b { color: var(--text); }
+
+    .tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--surface); padding: 0 1.25rem; }
+    .tab-btn {
+      padding: 0.65rem 1rem;
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: -1px;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-btn:hover:not(.active) { color: var(--text); }
+
+    .table-wrap { overflow: auto; flex: 1; padding: 0 1.25rem 1.25rem; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th {
+      text-align: left;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+    }
+    th:hover { color: var(--text); }
+    th .sort-icon { margin-left: 0.25rem; opacity: 0.4; }
+    th.sorted .sort-icon { opacity: 1; color: var(--accent); }
+    th.no-sort { cursor: default; }
+    td { padding: 0.55rem 0.75rem; border-bottom: 1px solid #2d2d2e; vertical-align: top; max-width: 0; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    tr.selected td { background: rgba(255,69,0,0.06); }
+    tr.errored td { background: rgba(255,88,91,0.08); }
+
+    td.body { width: 50%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 400px; color: var(--muted); }
+    td.score { width: 60px; font-weight: 700; white-space: nowrap; }
+    .score-neg { color: var(--negative); }
+    .score-low { color: var(--low); }
+    .score-pos { color: var(--positive); }
+
+    td a { color: var(--accent); text-decoration: none; font-size: 0.8rem; }
+    td a:hover { text-decoration: underline; }
+    input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    #loader {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    #loader.visible { display: flex; }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loader p { color: var(--text); font-size: 0.9rem; }
+
+    #toast {
+      position: fixed;
+      bottom: 1.5rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.75rem 1.25rem;
+      font-size: 0.875rem;
+      transition: transform 0.25s ease;
+      z-index: 300;
+      max-width: 80vw;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+    #toast.success { border-color: var(--positive); color: var(--positive); }
+    #toast.error { border-color: var(--negative); color: var(--negative); }
+
+    .empty { padding: 3rem; text-align: center; color: var(--muted); }
+  </style>
+</head>
+<body>
+
+<!-- ── Login / Setup screen ─────────────────────────────────────────────── -->
+<div id="login-screen">
+  <div class="card">
+    <h1>Reddit Comment Cleaner</h1>
+    <p class="sub">Static prototype — runs entirely in your browser, no server involved.</p>
+
+    <div class="banner">
+      ⚠️ <b>Prototype.</b> Everything happens client-side: your access token lives only in
+      this tab's <code>sessionStorage</code> and is gone when you close it. This has not been
+      security-reviewed for production use — see the repo's <code>docs/README.md</code>.
+    </div>
+
+    <div id="login-error" class="banner" style="display:none; border-color: var(--negative); color: var(--negative); background: rgba(255,88,91,0.08);"></div>
+
+    <button class="btn btn-primary" id="login-btn" onclick="login()">Login with Reddit</button>
+
+    <details class="setup" id="setup-details">
+      <summary>Setup (first time only)</summary>
+      <div class="field">
+        <label for="cfg-client-id">Reddit app client ID</label>
+        <input type="text" id="cfg-client-id" placeholder="e.g. AbCdEfGhIjKlMn" autocomplete="off" spellcheck="false">
+        <p class="hint">
+          Register an <b>installed app</b> at
+          <a href="https://www.reddit.com/prefs/apps" target="_blank" rel="noopener" style="color:var(--accent)">reddit.com/prefs/apps</a>
+          with redirect URI set to exactly:<br>
+          <code id="redirect-uri-display"></code>
+        </p>
+      </div>
+      <button class="btn btn-secondary" onclick="saveClientId()">Save</button>
+    </details>
+  </div>
+</div>
+
+<!-- ── App shell ─────────────────────────────────────────────────────────── -->
+<div id="app-screen">
+  <header>
+    <h1>Reddit Comment Cleaner</h1>
+    <div class="user">
+      <span id="whoami">u/—</span>
+      <button class="btn-logout" onclick="logout()">Log out</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div>
+        <h2>Data</h2>
+        <button class="btn btn-primary" id="load-btn" onclick="loadItems()">Load Items</button>
+      </div>
+
+      <hr class="divider">
+
+      <div>
+        <h2>Filters</h2>
+        <div class="filter-group">
+          <div class="filter-row">
+            <label>Score &le;</label>
+            <input type="number" id="f-score" value="0">
+          </div>
+          <div class="filter-row">
+            <label>Age &ge; (days)</label>
+            <input type="number" id="f-age" value="0" min="0">
+          </div>
+        </div>
+        <br>
+        <button class="btn btn-secondary" onclick="applyFilter()">Select Matching</button>
+      </div>
+
+      <hr class="divider">
+
+      <div>
+        <h2>Selection</h2>
+        <div class="select-row">
+          <button class="btn btn-secondary" onclick="selectAll()">All</button>
+          <button class="btn btn-secondary" onclick="deselectAll()">None</button>
+        </div>
+      </div>
+
+      <hr class="divider">
+
+      <div>
+        <p class="selected-count" id="sel-count">0 items selected</p>
+        <br>
+        <button class="btn btn-danger" id="delete-btn" disabled onclick="deleteSelected()">
+          Delete Selected
+        </button>
+      </div>
+    </aside>
+
+    <main>
+      <div class="stats-bar">
+        <span>Comments: <b id="stat-comments">—</b></span>
+        <span>Posts: <b id="stat-posts">—</b></span>
+        <span id="token-expiry" style="margin-left:auto"></span>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" onclick="showTab('comments', this)">Comments</button>
+        <button class="tab-btn" onclick="showTab('posts', this)">Posts</button>
+      </div>
+
+      <div class="table-wrap">
+        <div id="tab-comments" class="tab-panel active">
+          <table id="tbl-comments">
+            <thead>
+              <tr>
+                <th class="no-sort"><input type="checkbox" id="cb-all-comments" onchange="toggleAll('comments', this)"></th>
+                <th onclick="sortTable('comments','created_utc')">Date <span class="sort-icon">↕</span></th>
+                <th onclick="sortTable('comments','subreddit')">Subreddit <span class="sort-icon">↕</span></th>
+                <th onclick="sortTable('comments','score')">Score <span class="sort-icon">↕</span></th>
+                <th class="no-sort">Content</th>
+                <th class="no-sort">Link</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-comments">
+              <tr><td colspan="6" class="empty">Click "Load Items" to fetch your Reddit history.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div id="tab-posts" class="tab-panel">
+          <table id="tbl-posts">
+            <thead>
+              <tr>
+                <th class="no-sort"><input type="checkbox" id="cb-all-posts" onchange="toggleAll('posts', this)"></th>
+                <th onclick="sortTable('posts','created_utc')">Date <span class="sort-icon">↕</span></th>
+                <th onclick="sortTable('posts','subreddit')">Subreddit <span class="sort-icon">↕</span></th>
+                <th onclick="sortTable('posts','score')">Score <span class="sort-icon">↕</span></th>
+                <th class="no-sort">Title</th>
+                <th onclick="sortTable('posts','num_comments')">Replies <span class="sort-icon">↕</span></th>
+                <th class="no-sort">Link</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-posts">
+              <tr><td colspan="7" class="empty">Click "Load Items" to fetch your Reddit history.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="loader">
+  <div class="spinner"></div>
+  <p id="loader-msg">Loading…</p>
+</div>
+
+<div id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
