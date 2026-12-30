@@ -1,16 +1,19 @@
-"""Tests for weekly_cleanup.py — _should_delete and _load_credentials."""
+"""Tests for weekly_cleanup.py — _should_delete, _load_credentials, and main()."""
 
 import os
+import time
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
+import praw
 import pytest
 
 from redditcleaner.ci.weekly_cleanup import (
     AGE_THRESHOLD_DAYS,
     _load_credentials,
     _should_delete,
+    main,
 )
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -20,6 +23,40 @@ def _item(score: int, age_days: int) -> SimpleNamespace:
     now_utc = datetime.now(UTC)
     created_utc = now_utc.timestamp() - age_days * 86400
     return SimpleNamespace(score=score, created_utc=created_utc)
+
+
+_SECRET_COMMENT_BODY = "super secret comment body nobody should see"
+_SECRET_SUBREDDIT = "myEmbarrassingSubreddit"
+_SECRET_POST_TITLE = "My extremely private post title"
+_SECRET_USERNAME = "totally-private-username"
+
+
+def _fake_comment(score=0, age_days=0):
+    comment = MagicMock()
+    comment.created_utc = time.time() - age_days * 86400
+    comment.score = score
+    comment.subreddit = _SECRET_SUBREDDIT
+    comment.body = _SECRET_COMMENT_BODY
+    comment.id = "secretid1"
+    return comment
+
+
+def _fake_submission(score=0, age_days=0):
+    submission = MagicMock()
+    submission.created_utc = time.time() - age_days * 86400
+    submission.score = score
+    submission.subreddit = _SECRET_SUBREDDIT
+    submission.title = _SECRET_POST_TITLE
+    submission.id = "secretid2"
+    return submission
+
+
+def _fake_reddit(comments, submissions):
+    reddit = MagicMock()
+    reddit.user.me.return_value = _SECRET_USERNAME
+    reddit.redditor.return_value.comments.new.return_value = comments
+    reddit.redditor.return_value.submissions.new.return_value = submissions
+    return reddit
 
 
 # ── _should_delete ────────────────────────────────────────────────────────────
@@ -104,3 +141,61 @@ class TestLoadCredentials:
             result = _load_credentials()
 
         assert result == ("a", "b", "c", "d")
+
+
+# ── main() privacy behavior ───────────────────────────────────────────────────
+
+class TestMainDoesNotLeakContent:
+    """This script runs in a public repo's Actions log — it must never print or
+    persist item content, titles, subreddits, ids, or the username."""
+
+    def _run(self, monkeypatch, tmp_path, *, dry_run, comments=(), submissions=()):
+        monkeypatch.chdir(tmp_path)
+        reddit = _fake_reddit(list(comments), list(submissions))
+        with patch("redditcleaner.ci.weekly_cleanup._load_credentials", return_value=("i", "s", "u", "p")), \
+             patch("redditcleaner.ci.weekly_cleanup.praw.Reddit", return_value=reddit):
+            main(dry_run=dry_run)
+
+    def test_deleting_comment_and_post_prints_no_identifying_content(self, monkeypatch, tmp_path, capsys):
+        comment = _fake_comment(score=-5)
+        submission = _fake_submission(score=-5)
+        self._run(monkeypatch, tmp_path, dry_run=False, comments=[comment], submissions=[submission])
+
+        out = capsys.readouterr().out
+        assert _SECRET_COMMENT_BODY not in out
+        assert _SECRET_SUBREDDIT not in out
+        assert _SECRET_POST_TITLE not in out
+        assert _SECRET_USERNAME not in out
+        assert comment.id not in out
+        assert submission.id not in out
+
+    def test_dry_run_prints_no_identifying_content(self, monkeypatch, tmp_path, capsys):
+        comment = _fake_comment(score=-5)
+        submission = _fake_submission(score=-5)
+        self._run(monkeypatch, tmp_path, dry_run=True, comments=[comment], submissions=[submission])
+
+        out = capsys.readouterr().out
+        assert _SECRET_COMMENT_BODY not in out
+        assert _SECRET_SUBREDDIT not in out
+        assert _SECRET_POST_TITLE not in out
+        assert _SECRET_USERNAME not in out
+
+    def test_deletion_error_prints_no_identifying_content(self, monkeypatch, tmp_path, capsys):
+        comment = _fake_comment(score=-5)
+        comment.edit.side_effect = praw.exceptions.RedditAPIException(
+            ["RATELIMIT", "you are doing that too much", None]
+        )
+        self._run(monkeypatch, tmp_path, dry_run=False, comments=[comment], submissions=[])
+
+        out = capsys.readouterr().out
+        assert _SECRET_COMMENT_BODY not in out
+        assert comment.id not in out
+        assert "RedditAPIException" in out
+
+    def test_does_not_write_deletion_log_files(self, monkeypatch, tmp_path):
+        comment = _fake_comment(score=-5)
+        submission = _fake_submission(score=-5)
+        self._run(monkeypatch, tmp_path, dry_run=False, comments=[comment], submissions=[submission])
+
+        assert not (tmp_path / "deleted_comments.txt").exists()
+        assert not (tmp_path / "deleted_posts.txt").exists()
