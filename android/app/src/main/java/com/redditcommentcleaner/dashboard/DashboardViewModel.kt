@@ -10,7 +10,10 @@ import com.redditcommentcleaner.model.CommentData
 import com.redditcommentcleaner.model.PostData
 import com.redditcommentcleaner.model.RedditItem
 import com.redditcommentcleaner.util.TokenStorage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 sealed class UiState {
     object Loading : UiState()
@@ -43,35 +46,90 @@ class DashboardViewModel(private val context: Context) : ViewModel() {
         viewModelScope.launch {
             runCatching {
                 val username = storage.username ?: error("Not logged in")
-                _comments.postValue(fetchAllComments(username))
-                _posts.postValue(fetchAllPosts(username))
-                _uiState.postValue(UiState.Idle)
+                val (fetchedComments, commentsTruncated) = fetchAllComments(username)
+                // Post whatever was fetched even if a later page failed, so a
+                // single flaky page doesn't discard everything already retrieved.
+                _comments.postValue(fetchedComments)
+                val (fetchedPosts, postsTruncated) = fetchAllPosts(username)
+                _posts.postValue(fetchedPosts)
+
+                if (commentsTruncated || postsTruncated) {
+                    _uiState.postValue(UiState.Error(
+                        "Some items could not be loaded after repeated rate limits — showing partial results. Tap Load again to retry."
+                    ))
+                } else {
+                    _uiState.postValue(UiState.Idle)
+                }
             }.onFailure {
                 _uiState.postValue(UiState.Error(it.message ?: "Unknown error"))
             }
         }
     }
 
-    private suspend fun fetchAllComments(username: String): List<RedditItem.Comment> {
-        val result = mutableListOf<CommentData>()
-        var after: String? = null
-        do {
-            val page = api.getComments(username, after = after)
-            result.addAll(page.data.children.map { it.data })
-            after = page.data.after
-        } while (after != null)
-        return result.map { RedditItem.Comment(it) }
+    /**
+     * Retries [fn] on HTTP 429 (rate limit), honoring a Retry-After header
+     * when present, up to [maxAttempts] times — mirrors the Python side's
+     * `_with_retry()`. Any other failure is rethrown immediately.
+     */
+    private suspend fun <T> withRetry(maxAttempts: Int = 3, fn: suspend () -> T): T {
+        var attempt = 0
+        while (true) {
+            try {
+                return fn()
+            } catch (e: HttpException) {
+                attempt++
+                if (e.code() != 429 || attempt >= maxAttempts) throw e
+                val retryAfterSeconds = e.response()?.headers()?.get("Retry-After")?.toLongOrNull() ?: (attempt * 2L)
+                delay(retryAfterSeconds * 1000)
+            }
+        }
     }
 
-    private suspend fun fetchAllPosts(username: String): List<RedditItem.Post> {
-        val result = mutableListOf<PostData>()
+    /**
+     * Fetches every page, retrying rate limits per-page. If a page still
+     * fails after retries, pagination stops but the pages already fetched
+     * are kept (returned, not discarded) and the caller is told the result
+     * is truncated.
+     */
+    private suspend fun fetchAllComments(username: String): Pair<List<RedditItem.Comment>, Boolean> {
+        val result = mutableListOf<CommentData>()
         var after: String? = null
+        var truncated = false
         do {
-            val page = api.getPosts(username, after = after)
+            val page = try {
+                withRetry { api.getComments(username, after = after) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Retries on rate limits are exhausted, or some other failure
+                // (network blip, non-429 HTTP error) — stop here but keep
+                // whatever pages were already fetched instead of discarding them.
+                truncated = true
+                break
+            }
             result.addAll(page.data.children.map { it.data })
             after = page.data.after
         } while (after != null)
-        return result.map { RedditItem.Post(it) }
+        return result.map { RedditItem.Comment(it) } to truncated
+    }
+
+    private suspend fun fetchAllPosts(username: String): Pair<List<RedditItem.Post>, Boolean> {
+        val result = mutableListOf<PostData>()
+        var after: String? = null
+        var truncated = false
+        do {
+            val page = try {
+                withRetry { api.getPosts(username, after = after) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                truncated = true
+                break
+            }
+            result.addAll(page.data.children.map { it.data })
+            after = page.data.after
+        } while (after != null)
+        return result.map { RedditItem.Post(it) } to truncated
     }
 
     // ── Delete selected ───────────────────────────────────────────────────────
