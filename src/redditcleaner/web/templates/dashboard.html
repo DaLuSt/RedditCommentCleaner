@@ -400,6 +400,7 @@
     if (items.length === 0) {
       const cols = type === 'comments' ? 6 : 7;
       tbody.innerHTML = `<tr><td colspan="${cols}" class="empty">No ${type} found.</td></tr>`;
+      updateHeaderCheckbox(type);
       return;
     }
 
@@ -429,6 +430,7 @@
       `;
       tbody.appendChild(tr);
     });
+    updateHeaderCheckbox(type);
   }
 
   function sorted(type) {
@@ -479,7 +481,25 @@
       state.selected.delete(id);
       cb.closest('tr').classList.remove('selected');
     }
+    updateHeaderCheckbox(cb.dataset.type);
     updateStats();
+  }
+
+  // Keep the per-tab "select all" header checkbox in sync with actual
+  // selection state — checked/indeterminate/unchecked based on how many
+  // of the currently visible rows are selected.
+  function updateHeaderCheckbox(type) {
+    const headerCb = document.getElementById('cb-all-' + type);
+    if (!headerCb) return;
+    const items = sorted(type);
+    if (items.length === 0) {
+      headerCb.checked = false;
+      headerCb.indeterminate = false;
+      return;
+    }
+    const selectedCount = items.filter(item => state.selected.has(item.id)).length;
+    headerCb.checked = selectedCount === items.length;
+    headerCb.indeterminate = selectedCount > 0 && selectedCount < items.length;
   }
 
   function toggleAll(type, masterCb) {
