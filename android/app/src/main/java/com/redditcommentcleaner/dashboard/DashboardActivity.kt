@@ -73,8 +73,17 @@ class DashboardActivity : AppCompatActivity() {
         binding.btnSelectNone.setOnClickListener { vm.selectAll(currentType, false) }
 
         binding.btnSelectMatching.setOnClickListener {
-            val maxScore  = binding.etMaxScore.text.toString().toIntOrNull()  ?: 0
-            val minAgeDays= binding.etMinAge.text.toString().toLongOrNull()   ?: 0L
+            val maxScore   = binding.etMaxScore.text.toString().toIntOrNull()
+            val minAgeDays = binding.etMinAge.text.toString().toLongOrNull()
+
+            // A blank or mistyped filter must never silently resolve to 0 —
+            // that's "score <= 0" applied right before a bulk delete without
+            // the user intending it. Block the action and flag the field(s)
+            // instead of guessing.
+            binding.etMaxScore.error = if (maxScore == null) "Enter a number" else null
+            binding.etMinAge.error   = if (minAgeDays == null) "Enter a number" else null
+            if (maxScore == null || minAgeDays == null) return@setOnClickListener
+
             vm.selectMatching(currentType, maxScore, minAgeDays)
         }
 
